@@ -19,6 +19,7 @@ from .constants import (
     MAX_RETRY_ATTEMPTS,
     QEMU_SHUTDOWN_TIMEOUT_SECS,
     QEMU_VMSTATE_TAG,
+    STALL_TIMEOUT_SECS,
     SWEB_BUILD_DIR,
     TEST_RUN_DIR,
     WORKER_JOIN_TIMEOUT_SECS,
@@ -658,11 +659,20 @@ def _run_test(test: TestRun, architecture: str, config: TortillasConfig) -> None
             timeout = test.spec.timeout
 
         # Wait for the interrupt, that signals program completion
+        # or abort early if interrupts stop (panic, etc.).
+        stall_timeout = None if test.spec.expect_timeout else STALL_TIMEOUT_SECS
         status = qemu.interrupt_watchdog.wait_until(
             int_num=INT_SYSCALL,
             int_regs={return_reg: config.sc_tortillas_finished},
             timeout=timeout,
+            stall_timeout=stall_timeout,
         )
+
+        if status is InterruptWatchdog.Status.STOPPED and test.wait_for_completion(
+            start_offset, 0.0
+        ):
+            log.info("Stopped but treating the run as completed")
+            status = InterruptWatchdog.Status.OK
 
         log_synchronized = True
         if status == qemu.interrupt_watchdog.Status.OK:
@@ -683,7 +693,9 @@ def _run_test(test: TestRun, architecture: str, config: TortillasConfig) -> None
             )
 
         # exit the shell, so files are written to the qcow2 image
-        qemu.sweb_input("exit\n")
+        # skip it when already stopped (panic or dead qemu).
+        if status is not InterruptWatchdog.Status.STOPPED:
+            qemu.sweb_input("exit\n")
 
     test.set_qemu(None)
     log.info("Done!")

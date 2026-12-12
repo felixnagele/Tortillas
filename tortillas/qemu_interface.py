@@ -254,8 +254,20 @@ class InterruptWatchdog:
         self.qemu_interface.monitor_command("log none\n")
         os.remove(self.interrupt_logfile)
 
+    def _debug_log_size(self) -> int:
+        """Return the current size of the debug log, or 0 if it is missing."""
+        try:
+            return self.qemu_interface.log_file.stat().st_size
+        except OSError:
+            return 0
+
     def wait_until(
-        self, int_num: int, int_regs: dict[str, int], timeout: float
+        self,
+        int_num: int,
+        int_regs: dict[str, int],
+        timeout: float,
+        *,
+        stall_timeout: float | None = None,
     ) -> Status:
         """
         Loop until we find an interrupt, that matches `int_num` and `int_regs`.
@@ -263,8 +275,19 @@ class InterruptWatchdog:
         """
         max_iterations = int(timeout / self.sleep_time)
 
+        last_progress = time.monotonic()
+        debug_log_size = self._debug_log_size()
+
         for _ in range(max_iterations):
             time.sleep(self.sleep_time)
+
+            try:
+                if self.file_pos > self.interrupt_logfile.stat().st_size:
+                    self.file_pos = 0
+            except OSError:
+                self.file_pos = 0
+
+            previous_position = self.file_pos
 
             with self.interrupt_logfile.open("r") as logfile:
                 logfile.seek(self.file_pos)
@@ -273,6 +296,25 @@ class InterruptWatchdog:
                 if interrupt:
                     return self.Status.OK
                 self.file_pos = logfile.tell()
+
+            made_progress = self.file_pos != previous_position
+
+            current_debug_log_size = self._debug_log_size()
+            if current_debug_log_size != debug_log_size:
+                debug_log_size = current_debug_log_size
+                made_progress = True
+
+            if made_progress:
+                last_progress = time.monotonic()
+            elif (
+                stall_timeout is not None
+                and time.monotonic() - last_progress >= stall_timeout
+            ):
+                self.logger.error(
+                    "Interrupts stopped for %.1fs... Panic?",
+                    stall_timeout,
+                )
+                return self.Status.STOPPED
 
             if not self.qemu_interface.is_alive():
                 return self.Status.STOPPED

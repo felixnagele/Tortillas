@@ -55,6 +55,23 @@ def test_multiple_config_entries() -> None:
     assert "Address:          0x8006000" in log_data["c"]
 
 
+def test_interleaved_scopes_on_one_line(tmp_path: Path) -> None:
+    log_path = tmp_path / "out.log"
+    log_path.write_text(
+        "[THREAD     ][SYSCALL    ]Syscall::EXIT: called, exit_code: 0\n"
+    )
+    config_entry = AnalyzeConfigEntry(
+        name="exit_codes",
+        scope="SYSCALL",
+        pattern=r"Syscall::EXIT: called, exit_code: (\d+)",
+        mode="exit_codes",
+    )
+
+    parser = LogParser(log_file_path=log_path, config=[config_entry])
+
+    assert parser.parse()[config_entry.name] == ["0"]
+
+
 def test_end_marker_excludes_post_completion_output() -> None:
     config_entry = AnalyzeConfigEntry(
         name="test", scope="SYSCALL", pattern=r"(.*)", mode=""

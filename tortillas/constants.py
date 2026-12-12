@@ -24,6 +24,9 @@ INT_SYSCALL = 80
 COMPLETION_MARKER_TIMEOUT_SECS = 10.0
 COMPLETION_MARKER_POLL_INTERVAL_SECS = 0.02
 
+# Abort a test early when no progress is made for this many seconds
+STALL_TIMEOUT_SECS = 10.0
+
 # Timeout of worker that does not stop in time is reported as failed
 WORKER_JOIN_TIMEOUT_SECS = 5.0
 

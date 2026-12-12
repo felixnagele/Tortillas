@@ -20,7 +20,7 @@ class LogParser:
         |                           # or
             KERNEL\sPANIC:\s        # KERNEL PANIC:
         )
-        (.+?                    # Lazy match everything until
+        (.*?                    # Lazy match everything until
             (?=
                 \[[A-Z_]+\s*\]      # Next log identifier
             |                       # or
@@ -67,6 +67,9 @@ class LogParser:
                 debug_log_type = match.group(1).strip("[]: ")
 
                 message = match.group(2)
+
+                if not message:
+                    continue
 
                 for config_entry in self.config:
                     # See if scope matches

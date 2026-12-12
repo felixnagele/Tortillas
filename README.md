@@ -437,6 +437,8 @@ Using this approach has the following advantages:
 - Reliable detection of kernel panics (no more interrupts are coming)
 - Also works, when there are multiple processes (due to `fork`)
 
+Tortillas quickly stops stalled tests as PANIC/FAILED when there is no output or interrupts for a few seconds, catching kernel panics without reading logs unless expect_timeout is set.
+
 #### Why not use `sc_write` to detect bootup and `sc_exit` to detect test completion?
 
 This was the original solution. In fact, setting `sc_tortillas_bootup: 4` and `sc_tortillas_finished: 1` will probably work fine, until adding new features breaks it. That can occur, when `sc_write` is being called too far ahead of the shell being ready, or if multiple processes are involved.
