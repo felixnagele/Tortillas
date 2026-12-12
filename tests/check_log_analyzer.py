@@ -50,10 +50,14 @@ def test_analyze_exit_codes() -> None:
 
     result = analyzer.analyze(log_data, InterruptWatchdog.Status.OK)
 
-    # test_result.errors:
-    # 5x Unexpected exit code {code}
-    # 1x Expected exit code(s) {codes}
-    assert len(result.errors) == 5
+    assert result.errors == [
+        "Unexpected exit code 1",
+        "Unexpected exit code 2",
+        "Unexpected exit code 3",
+        "Unexpected exit code 4",
+        "Missing expected exit code 1237619379",
+        "Expected exit code(s): 1237619379",
+    ]
 
     assert result.status == TestStatus.FAILED
 

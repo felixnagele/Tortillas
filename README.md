@@ -369,7 +369,7 @@ The pattern for the config entry for `exit_codes` has to be changed as well:
     - `add_as_error` - Each match will be added to the error summary
     - `add_as_error_join` - Matches will be joined and added to the error summary as a code block.
     - `add_as_error_last` - Add the last occurrence of the pattern to the error_summary (Can be used to print the last pagefault)
-    - `retry` - Retry the test, if matched. (Only recommended for debugging shenanigans)
+    - `retry` - Retry the test, if matched. **Unsafe / legacy:** it can hide nondeterministic failures and is capped at 10 retries, after which the run is marked failed. (Only recommended for debugging shenanigans)
     - `exit_codes` - _Special:_ entry needs to parse exit codes.
     - `expect_stdout` - _Special:_ specifically for `tortillas_expect`, entry needs to parse stdout (`Syscall::write: (.*)` in base-sweb).
 
@@ -446,7 +446,10 @@ This was the original solution. In fact, setting `sc_tortillas_bootup: 4` and `s
 1. Bootup sweb _(wait until the tortillas bootup syscall)_
 2. Create a qemu snapshot and do `savevm`
 3. Run all tests, by starting from the snapshot
-5. Wait for test completion _(wait until the tortillas finished syscall)_
+4. Wait for test completion _(wait until the tortillas finished syscall)_
+5. Wait until the finished syscall is visible in the debug log, then analyze the log
+   up to that marker. This guarantees that all test output (including exit codes)
+   was flushed before the result is evaluated.
 
 ## Troubleshooting
 

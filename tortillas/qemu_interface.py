@@ -15,7 +15,18 @@ from pathlib import Path
 from types import TracebackType
 from typing import TextIO, Type
 
+from .constants import QEMU_SHUTDOWN_TIMEOUT_SECS
 from .utils import get_logger
+
+
+def _wait_for_qemu_exit(process: subprocess.Popen[bytes], logger: Logger) -> None:
+    """Wait for qemu to exit, killing it if it does not quit in time."""
+    try:
+        process.wait(timeout=QEMU_SHUTDOWN_TIMEOUT_SECS)
+    except subprocess.TimeoutExpired:
+        logger.warning("Qemu did not quit in time, killing it")
+        process.kill()
+        process.wait()
 
 
 class QemuInterface:
@@ -99,7 +110,7 @@ class QemuInterface:
 
         self.input.close()
 
-        self.process.wait()
+        _wait_for_qemu_exit(self.process, self.logger)
         if self.process.stdout:
             self.process.stdout.close()
 
